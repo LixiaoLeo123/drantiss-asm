@@ -13,7 +13,7 @@ code segment
 
         table   dw offset sub1, offset sub2, offset sub3, offset sub4
 
-                dw 31 dup (0)
+                dw 63 dup (0)
         top     dw 0   ;stack
 
   jmp_boot_addr dw 0, 0ffffh
@@ -37,12 +37,14 @@ code segment
                 pop di
                 pop es
                 pop cx
+                ret
         ;print the string from ds:si on dh,dl with color cl
         print:  push ax
                 push bx
                 push es
                 push di
                 push si
+                push dx
                 mov ax, 0b800h
                 mov es, ax
                 mov al, 0a0h
@@ -65,12 +67,12 @@ code segment
                 jmp short print_s
         print_n:add bx, 0a0h
                 inc si
-                add di, 2
                 jmp short print_s
         print_r:xor di, di
                 inc si
                 jmp short print_s
-       print_ok:pop si
+       print_ok:pop dx
+                pop si
                 pop di
                 pop es
                 pop bx
@@ -144,7 +146,8 @@ code segment
                 pop es
                 ret
       ;read from cmos unit al to data seg with bias di
-      read_cmos:out 70h, al
+      read_cmos:push cx
+                out 70h, al
                 in al, 71h
                 mov ah, al
                 mov cl, 4
@@ -155,6 +158,7 @@ code segment
                 add di, offset time
                 mov byte ptr es:[di], ah
                 mov byte ptr es:[di+1], al
+                pop cx
                 ret
         sub3:   mov cl, 7h
                 call cls
@@ -188,8 +192,8 @@ code segment
 
         charpop:cmp di, 0
                 je pop_ret
-                mov byte ptr es:[bx+di], ' '
                 dec di
+                mov byte ptr es:[bx+di], ' '
         pop_ret:jmp sub4_set
 
         sub4:   mov ax, cs
@@ -235,6 +239,7 @@ code segment
                 mov al, 0
                 mov di, 0fh
                 call set_cmos
+                call cls
                 ret
        ;set cmos with bias di, unit al. assume that es:[bx] is time
        set_cmos:out 70h, al
@@ -242,7 +247,7 @@ code segment
                 sub ah, 30h
                 sub al, 30h
                 mov cl, 4
-                shl ah, cl
+                shl al, cl
                 add al, ah
                 out 71h, al
                 ret
@@ -252,7 +257,7 @@ code segment
                 mov ss, ax
                 mov sp, offset top
                 call cls
-                call set
+                jmp set
 
 
     boot_sector:mov ax, 07e0h
